@@ -54,7 +54,6 @@ def pick(page, shown=("-1", "0", "1", "2", "3")):
     row = open_option(); opts = options(row)
     print("options:", sorted(opts)); assert set(opts) == set(shown), opts
     b = opts[str(page)]; adb("shell", f"input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}"); time.sleep(2)
-    # The launcher leaves a setting at its default (page 1) out of style.toml.
     saved = re.search(r"^home-page = (-?\d+)$", style(), re.M)
     assert (int(saved[1]) if saved else 1) == page, style()
     shot(f"style-{page}")
@@ -62,8 +61,8 @@ def pick(page, shown=("-1", "0", "1", "2", "3")):
 
 subprocess.run(["mkdir", "-p", OUT]); adb("root"); time.sleep(3); adb("wait-for-device")
 adb("shell", "settings put system font_scale 1.0")
+adb("shell", "settings put global hide_error_dialogs 1; am force-stop com.google.android.apps.nexuslauncher")
 put("shared_prefs/launcher.xml", "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map><boolean name=\"setup_done\" value=\"true\" /><boolean name=\"home_role_asked\" value=\"true\" /></map>\n")
-# A fresh install brings its stock widgets once; deleted ones don't come back.
 start(); wait("needs Linux", 60); time.sleep(5); stop()
 adb("shell", f"run-as {PKG} sh -c 'cd files/widgets && for f in [0-9]*.owl; do rm $f; done; rm -f ../home/layout.toml'")
 for kind, name in (("face", "f2"), ("face", "f1"), ("widget", "w1"), ("widget", "w2"), ("widget", "w3")):
