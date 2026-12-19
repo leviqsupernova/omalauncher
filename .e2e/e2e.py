@@ -50,9 +50,9 @@ def options(row):
     mid = (row[1] + row[3]) / 2
     return {t: b for t, b in nodes() if b[1] <= mid <= b[3] and b[0] >= row[2] - 5}
 
-def pick(page):
+def pick(page, shown=("-1", "0", "1", "2", "3")):
     row = open_option(); opts = options(row)
-    print("options:", sorted(opts)); assert set(opts) == {"-1", "0", "1", "2", "3"}, opts
+    print("options:", sorted(opts)); assert set(opts) == set(shown), opts
     b = opts[str(page)]; adb("shell", f"input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}"); time.sleep(2)
     # The launcher leaves a setting at its default (page 1) out of style.toml.
     saved = re.search(r"^home-page = (-?\d+)$", style(), re.M)
@@ -78,5 +78,8 @@ for page, text in ((2, "PAGE-w2"), (0, "PAGE-f1"), (-1, "PAGE-f2"), (3, "PAGE-w3
     if page == 2:
         x1, x2 = (900, 100); adb("shell", f"input swipe {x1} 1700 {x2} 1700 150"); wait("PAGE-w3"); time.sleep(1)
         home(); wait("PAGE-w2"); print("ok: Home returns to it from another page")
+adb("shell", f"run-as {PKG} rm files/widgets/w2.owl"); time.sleep(5)
+pick(2, ("-1", "0", "1", "2")); home(); home(); wait("PAGE-w3"); stop(); start(); wait("PAGE-w3")
+print("ok: with page 2 gone while running, the next page is 2, before and after a restart")
 crash = adb("logcat", "-d", "-b", "crash"); assert PKG not in crash, crash
 print("ALL OK")
