@@ -54,7 +54,9 @@ def pick(page):
     row = open_option(); opts = options(row)
     print("options:", sorted(opts)); assert set(opts) == {"-1", "0", "1", "2", "3"}, opts
     b = opts[str(page)]; adb("shell", f"input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}"); time.sleep(2)
-    assert re.search(rf"^home-page = {page}$", style(), re.M), style()
+    # The launcher leaves a setting at its default (page 1) out of style.toml.
+    saved = re.search(r"^home-page = (-?\d+)$", style(), re.M)
+    assert (int(saved[1]) if saved else 1) == page, style()
     shot(f"style-{page}")
     adb("shell", "input keyevent BACK"); time.sleep(1)
 
