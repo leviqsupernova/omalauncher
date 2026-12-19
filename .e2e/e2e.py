@@ -17,7 +17,13 @@ def nodes():
     adb("shell", "uiautomator dump /sdcard/ui.xml", check=False)
     raw = adb("shell", "cat /sdcard/ui.xml", check=False)
     if "<hierarchy" not in raw: return []
-    return [(n.get("text"), tuple(map(int, re.findall(r"\d+", n.get("bounds"))))) for n in ET.fromstring(raw[raw.index("<?xml"):]).iter("node") if n.get("text")]
+    found = [(n.get("text"), tuple(map(int, re.findall(r"-?\d+", n.get("bounds"))))) for n in ET.fromstring(raw[raw.index("<?xml"):]).iter("node") if n.get("text")]
+    return [(t, b) for t, b in found if b[0] >= 0 and b[2] <= 1080 and b[2] > b[0] and b[3] > b[1]]
+
+def fail(why):
+    shot("failed"); print(f"FAILED: {why}\non screen: {[t for t, _ in nodes()]}")
+    print(adb("shell", f"run-as {PKG} sh -c 'ls -A files/widgets files/home; cat files/home/*.toml files/home/errors.txt files/style/style.toml; ls files/widgets/.errors && cat files/widgets/.errors/*' 2>&1", check=False))
+    sys.exit(1)
 
 def wait(text, secs=40):
     end = time.time() + secs
@@ -25,7 +31,7 @@ def wait(text, secs=40):
         for t, b in nodes():
             if t == text: return b
         time.sleep(1)
-    shot("failed"); sys.exit(f"never saw {text!r}; on screen: {[t for t, _ in nodes()]}")
+    fail(f"never saw {text!r}")
 
 def start(): adb("shell", f"am start -W -n {PKG}/.MainActivity")
 def stop(): adb("shell", f"am force-stop {PKG}")
@@ -38,7 +44,7 @@ def open_option():
         for t, b in nodes():
             if t == "opens on page" and b[3] < 2000: return b
         adb("shell", "input swipe 540 1500 540 1000 400"); time.sleep(1)
-    shot("failed"); sys.exit(f"no 'opens on page' in settings > style: {[t for t, _ in nodes()]}")
+    fail("no 'opens on page' in settings > style")
 
 def options(row):
     mid = (row[1] + row[3]) / 2
@@ -55,6 +61,9 @@ def pick(page):
 subprocess.run(["mkdir", "-p", OUT]); adb("root"); time.sleep(3); adb("wait-for-device")
 adb("shell", "settings put system font_scale 1.0")
 put("shared_prefs/launcher.xml", "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map><boolean name=\"setup_done\" value=\"true\" /><boolean name=\"home_role_asked\" value=\"true\" /></map>\n")
+# A fresh install brings its stock widgets once; deleted ones don't come back.
+start(); wait("needs Linux", 60); time.sleep(5); stop()
+adb("shell", f"run-as {PKG} sh -c 'cd files/widgets && for f in [0-9]*.owl; do rm $f; done; rm -f ../home/layout.toml'")
 for kind, name in (("face", "f2"), ("face", "f1"), ("widget", "w1"), ("widget", "w2"), ("widget", "w3")):
     size = "" if kind == "face" else "size: 6x3\n"
     put(f"files/widgets/{name}.owl", f'{kind} "{name}" {{\n{size}meta {{ owl: 10 }}\nColumn {{ Text {{ text: "PAGE-{name}" }} }}\n}}\n')
